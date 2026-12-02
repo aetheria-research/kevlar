@@ -11,7 +11,12 @@ on:
       - "kevlar.py"
       - ".github/workflows/kevlar-live.yml"
   schedule:
-    - cron: "0 6 * * 1"    # ogni lunedi' alle 06:00 UTC (dato CISA fresco)
+    # Ogni lunedi' alle 06:23 UTC (dato CISA fresco). Minuto "storto" apposta:
+    # allo scoccare dell'ora la coda di GitHub e' intasata e il lavoro partiva
+    # con 8-11 ore di ritardo. Attenzione: in un repo pubblico GitHub spegne i
+    # job programmati dopo 60 giorni senza attivita' nel repo, quindi serve
+    # almeno un commit su main ogni ~2 mesi.
+    - cron: "23 6 * * 1"
   workflow_dispatch: {}    # lancio a mano dalla tab Actions
 
 # Permessi minimi: leggere il repo + pubblicare su Pages via OIDC + firmare
