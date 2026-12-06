@@ -115,8 +115,28 @@ def scarica_kev(url=CISA_KEV_URL, cache=CACHE_PATH, timeout=30):
     if len(vulns) < MIN_KEV_PLAUSIBILI:
         raise ValueError(f"il download ha solo {len(vulns)} vulnerabilita' (attese almeno "
                          f"{MIN_KEV_PLAUSIBILI}): catalogo troncato o anomalo, non lo uso")
+    _verifica_campo_ransomware(vulns)
     Path(cache).write_bytes(dati)
     return Path(cache)
+
+
+def _e_ransomware(v):
+    """La voce e' legata a una campagna ransomware secondo CISA ("Known")."""
+    return str(_campo(v, "knownRansomwareCampaignUse")).strip().lower() == "known"
+
+
+def _verifica_campo_ransomware(vulns):
+    """Il tasso ransomware e' il cuore di KEVlar, ma nello schema CISA il campo
+    knownRansomwareCampaignUse non e' obbligatorio. Se sparisse o cambiasse nome o
+    valori, KEVlar pubblicherebbe 0% ovunque: una dashboard sbagliata ma credibile.
+    Su un catalogo di dimensione reale (>= MIN_KEV_PLAUSIBILI voci; oggi ~360 su
+    ~1800 sono "Known") zero voci "Known" vuol dire formato cambiato: ValueError,
+    e online resta la versione precedente. Sotto quella soglia (cataloghi di
+    prova, --file) non controlla."""
+    if len(vulns) >= MIN_KEV_PLAUSIBILI and not any(_e_ransomware(v) for v in vulns):
+        raise ValueError(f"nessuna delle {len(vulns)} vulnerabilita' risulta legata al "
+                         "ransomware (campo knownRansomwareCampaignUse assente o cambiato?): "
+                         "non pubblico una dashboard a 0%")
 
 
 def _campo(v, *nomi):
@@ -185,7 +205,7 @@ def aggrega_vendor(vulns, oggi=None, mesi_trend=MESI_TREND):
         prodotto = _testo_pulito(_campo(v, "product") or "?")
         d["kev"] += 1
         d["prodotti"][prodotto] += 1
-        if str(_campo(v, "knownRansomwareCampaignUse")).lower() == "known":
+        if _e_ransomware(v):
             d["ransomware"] += 1
             d["prodotti_ransomware"][prodotto] += 1
         da = _campo(v, "dateAdded")
@@ -1138,6 +1158,7 @@ def scrivi_report(path_kev, output_dir=OUTPUT_DIR, oggi=None, html_path=None):
         # ferma, online resta la pagina buona e GitHub manda la mail d'errore.
         raise ValueError(f"catalogo vuoto o illeggibile ({path_kev}): "
                          "non genero una pagina vuota")
+    _verifica_campo_ransomware(vulns)  # anche per la cache e per --file
     agg = aggrega_vendor(vulns, oggi=oggi)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

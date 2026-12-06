@@ -118,10 +118,13 @@ class _RispostaFinta:
         return self.dati if n < 0 else self.dati[:n]
 
 
-def _catalogo_bytes(n=1000):
-    """Catalogo valido e plausibile (>= MIN_KEV_PLAUSIBILI voci), in bytes."""
+def _catalogo_bytes(n=1000, quota_ransomware=5):
+    """Catalogo valido e plausibile (>= MIN_KEV_PLAUSIBILI voci), in bytes. Una voce
+    ogni `quota_ransomware` e' "Known", come nel catalogo vero (~20%); 0 = nessuna."""
     return json.dumps({"catalogVersion": "2026.10",
-                       "vulnerabilities": [_kev("X") for _ in range(n)]}).encode("utf-8")
+                       "vulnerabilities": [
+                           _kev("X", ransomware=bool(quota_ransomware) and i % quota_ransomware == 0)
+                           for i in range(n)]}).encode("utf-8")
 
 
 def _rifiuta(fn):
@@ -159,6 +162,41 @@ def test_scarica_kev_rifiuta_catalogo_implausibile(tmp_path, monkeypatch):
     monkeypatch.setattr(kv, "_apri", lambda url, timeout: _RispostaFinta(_catalogo_bytes(5)))
     assert _rifiuta(lambda: kv.scarica_kev(cache=tmp_path / "cache.json"))
     assert not (tmp_path / "cache.json").exists()
+
+
+def test_scarica_kev_rifiuta_catalogo_senza_ransomware(tmp_path, monkeypatch):
+    # 1000 voci ma nessuna "Known": il campo e' sparito o cambiato -> niente 0% online
+    cache = tmp_path / "cache.json"
+    cache.write_text("CACHE BUONA", encoding="utf-8")
+    monkeypatch.setattr(kv, "_apri", lambda url, timeout: _RispostaFinta(
+        _catalogo_bytes(quota_ransomware=0)))
+    assert _rifiuta(lambda: kv.scarica_kev(cache=cache))
+    assert cache.read_text(encoding="utf-8") == "CACHE BUONA"
+
+
+def test_campo_ransomware_rinominato_o_con_valori_nuovi_rifiutato():
+    rinominato = [{"vendorProject": "X", "product": "p", "ransomwareUse": "Known"}
+                  for _ in range(kv.MIN_KEV_PLAUSIBILI)]
+    valori_nuovi = [{**_kev("X"), "knownRansomwareCampaignUse": "Yes"}
+                    for _ in range(kv.MIN_KEV_PLAUSIBILI)]
+    for vulns in (rinominato, valori_nuovi):
+        assert _rifiuta(lambda: kv._verifica_campo_ransomware(vulns))
+    # una sola voce "Known" basta; maiuscole e spazi non contano
+    ok = [_kev("X") for _ in range(kv.MIN_KEV_PLAUSIBILI - 1)]
+    ok.append({**_kev("X"), "knownRansomwareCampaignUse": " KNOWN "})
+    kv._verifica_campo_ransomware(ok)
+    # cataloghi piccoli (prove, --file) non vengono controllati
+    kv._verifica_campo_ransomware([_kev("X")])
+
+
+def test_scrivi_report_non_pubblica_dashboard_a_zero_ransomware(tmp_path):
+    # anche da cache o --file: niente pagina, niente JSON/CSV
+    p = tmp_path / "kev.json"
+    p.write_bytes(_catalogo_bytes(quota_ransomware=0))
+    out = tmp_path / "out"
+    assert _rifiuta(lambda: kv.scrivi_report(p, output_dir=out, oggi=OGGI))
+    assert not (out / "index.html").exists()
+    assert not (out / "vendor_risk_latest.json").exists()
 
 
 def test_scarica_kev_rifiuta_url_finale_fuori_da_cisa(tmp_path, monkeypatch):

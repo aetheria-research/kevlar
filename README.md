@@ -107,7 +107,7 @@ curl -s https://aetheria-research.github.io/kevlar/vendor_risk_latest.json | pyt
   ```bash
   gh attestation verify vendor_risk_latest.json --repo aetheria-research/kevlar
   ```
-- **Download blindato.** KEVlar scarica solo via `https://` da `cisa.gov` (anche dopo un redirect), con TLS ≥ 1.2 verificato, timeout e tetto di dimensione. Un catalogo vuoto, illeggibile o implausibile (meno di 1.000 voci) non viene pubblicato: online resta la versione precedente.
+- **Download blindato.** KEVlar scarica solo via `https://` da `cisa.gov` (anche dopo un redirect), con TLS ≥ 1.2 verificato, timeout e tetto di dimensione. Un catalogo vuoto, illeggibile o implausibile (meno di 1.000 voci, oppure nessuna voce legata al ransomware, segno che il campo è cambiato) non viene pubblicato: online resta la versione precedente.
 - **CSV sicuro da aprire.** Un testo che inizia con `=`, `+`, `-`, `@` (o con tabulazione/a capo) è preceduto da `'`, così Excel/LibreOffice non lo eseguono come formula.
 - **Se integri i dati in una pagina**, tratta `vendor` e `prodotto_principale` come testo non fidato (vengono da una fonte esterna): fai l'escape prima di inserirli nell'HTML.
 - **Nessun tracciamento.** Niente cookie né analytics; la pagina non fa richieste verso altri siti (CSP restrittiva).
